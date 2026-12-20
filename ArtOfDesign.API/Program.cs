@@ -59,9 +59,16 @@ builder.Services
         options.Cookie.Name = "aod_admin";
         options.Cookie.HttpOnly = true;                          // illisible par le JavaScript
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always; // envoyé seulement en HTTPS
-        options.Cookie.SameSite = builder.Environment.IsDevelopment()
-            ? SameSiteMode.None   // dev : front et API sur des ports/protocoles différents
-            : SameSiteMode.Lax;   // prod : front et API sur le même domaine
+        // SameSite can be set in the config ("Auth:CookieSameSite": None / Lax / Strict).
+        // Free hosting phase: the site (workers.dev) and the API (runasp.net) are 2 different sites,
+        // so the cookie must be SameSite=None to travel between them (it stays Secure + HttpOnly).
+        // Once we have artofdesign.tn + api.artofdesign.tn: remove the setting -> back to Lax.
+        var sameSiteSetting = builder.Configuration["Auth:CookieSameSite"];
+        options.Cookie.SameSite = Enum.TryParse<SameSiteMode>(sameSiteSetting, ignoreCase: true, out var configuredSameSite)
+            ? configuredSameSite
+            : builder.Environment.IsDevelopment()
+                ? SameSiteMode.None   // dev : front et API sur des ports/protocoles différents
+                : SameSiteMode.Lax;   // prod : front et API sur le même domaine
 
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true; // prolongé tant que l'admin est actif
